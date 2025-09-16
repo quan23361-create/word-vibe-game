@@ -1,0 +1,486 @@
+<script type="text/javascript">
+        var gk_isXlsx = false;
+        var gk_xlsxFileLookup = {};
+        var gk_fileData = {};
+        function filledCell(cell) {
+          return cell !== '' && cell != null;
+        }
+        function loadFileData(filename) {
+        if (gk_isXlsx && gk_xlsxFileLookup[filename]) {
+            try {
+                var workbook = XLSX.read(gk_fileData[filename], { type: 'base64' });
+                var firstSheetName = workbook.SheetNames[0];
+                var worksheet = workbook.Sheets[firstSheetName];
+
+                // Convert sheet to JSON to filter blank rows
+                var jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1, blankrows: false, defval: '' });
+                // Filter out blank rows (rows where all cells are empty, null, or undefined)
+                var filteredData = jsonData.filter(row => row.some(filledCell));
+
+                // Heuristic to find the header row by ignoring rows with fewer filled cells than the next row
+                var headerRowIndex = filteredData.findIndex((row, index) =>
+                  row.filter(filledCell).length >= filteredData[index + 1]?.filter(filledCell).length
+                );
+                // Fallback
+                if (headerRowIndex === -1 || headerRowIndex > 25) {
+                  headerRowIndex = 0;
+                }
+
+                // Convert filtered JSON back to CSV
+                var csv = XLSX.utils.aoa_to_sheet(filteredData.slice(headerRowIndex)); // Create a new sheet from filtered array of arrays
+                csv = XLSX.utils.sheet_to_csv(csv, { header: 1 });
+                return csv;
+            } catch (e) {
+                console.error(e);
+                return "";
+            }
+        }
+        return gk_fileData[filename] || "";
+        }
+        </script><!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Word Vibe Game</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        :root {
+            --gradient-bg: linear-gradient(135deg, #6b46c1, #ec4899, #facc15);
+            --gradient-progress: linear-gradient(90deg, #8b5cf6, #f472b6);
+        }
+        body {
+            background: var(--gradient-bg);
+            background-size: 200% 200%;
+            animation: gradient 15s ease infinite;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+            font-family: 'Poppins', sans-serif;
+        }
+        @keyframes gradient {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        .container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 1rem;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
+            padding: 2rem;
+            width: 100%;
+            max-width: 32rem;
+            position: relative;
+            z-index: 10;
+        }
+        .text-3xl { font-size: 1.875rem; line-height: 2.25rem; }
+        .font-bold { font-weight: 700; }
+        .text-purple-600 { color: #7c3aed; }
+        .mb-6 { margin-bottom: 1.5rem; }
+        .text-center { text-align: center; }
+        .border { border-width: 1px; border-color: #d1d5db; }
+        .rounded-lg { border-radius: 0.5rem; }
+        .p-3 { padding: 0.75rem; }
+        .w-full { width: 100%; }
+        .mb-4 { margin-bottom: 1rem; }
+        .focus\:outline-none:focus { outline: none; }
+        .focus\:ring-2:focus { box-shadow: 0 0 0 2px #a78bfa; }
+        .bg-purple-500 { background-color: #8b5cf6; }
+        .text-white { color: #fff; }
+        .py-3 { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+        .hover\:scale-105:hover { transform: scale(1.05); }
+        .transition { transition: all 0.2s ease; }
+        .text-xl { font-size: 1.25rem; line-height: 1.75rem; }
+        .mb-2 { margin-bottom: 0.5rem; }
+        .font-semibold { font-weight: 600; }
+        .text-sm { font-size: 0.875rem; line-height: 1.25rem; }
+        .font-medium { font-weight: 500; }
+        .bg-gray-200 { background-color: #e5e7eb; }
+        .h-3 { height: 0.75rem; }
+        .rounded-full { border-radius: 9999px; }
+        .progress-bar {
+            background: var(--gradient-progress);
+            height: 0.75rem;
+            border-radius: 9999px;
+            transition: width 0.3s ease;
+        }
+        .flex { display: flex; }
+        .space-x-3 > :not(:last-child) { margin-right: 0.75rem; }
+        .flex-1 { flex: 1 1 0%; }
+        .bg-gray-500 { background-color: #6b7280; }
+        .hover\:bg-gray-600:hover { background-color: #4b5563; }
+        .bg-yellow-400 { background-color: #facc15; }
+        .text-green-500 { color: #22c55e; }
+        .text-red-500 { color: #ef4444; }
+        .fade-in { transition: opacity 0.5s ease; }
+        .fade-in.hidden { opacity: 0; pointer-events: none; }
+        .fade-in:not(.hidden) { opacity: 1; }
+        .shake { animation: shake 0.5s; }
+        .bounce { animation: bounce 0.3s; }
+        #confetti-canvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 1000; pointer-events: none; }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            50% { transform: translateX(5px); }
+            75% { transform: translateX(-5px); }
+        }
+        @keyframes bounce {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+        .achievement {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: #facc15;
+            color: #1f2937;
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem;
+            animation: slide-in 0.5s ease-out;
+            z-index: 1100;
+        }
+        @keyframes slide-in {
+            0% { transform: translateX(100%); }
+            100% { transform: translateX(0); }
+        }
+        #share-text {
+            display: none;
+            margin-top: 1rem;
+            padding: 0.5rem;
+            border: 1px solid #d1d5db;
+            border-radius: 0.5rem;
+            background: #f9fafb;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="confetti-canvas"></canvas>
+    <audio id="correct-sound" src="correct.mp3" preload="auto"></audio>
+    <audio id="wrong-sound" src="wrong.mp3" preload="auto"></audio>
+    <div class="container">
+        <!-- Input Section -->
+        <div id="input-section" class="fade-in">
+            <h1 class="text-3xl font-bold text-purple-600 mb-6 text-center">Word Vibe Game</h1>
+            <div class="flex space-x-3 mb-4">
+                <button id="timed-mode" class="flex-1 bg-gray-500 text-white py-2 rounded-lg hover:scale-105 transition">Timed Mode: Off</button>
+                <button id="share-score" class="flex-1 bg-yellow-400 text-white py-2 rounded-lg hover:scale-105 transition hidden">Share Score</button>
+            </div>
+            <textarea
+                id="word-list"
+                class="w-full p-3 border rounded-lg mb-4 focus:outline-none focus:ring-2 text-sm"
+                rows="5"
+                placeholder="Drop your word-meaning pairs (e.g., cat:hat, dog:chó, one per line)"
+            ></textarea>
+            <button
+                id="start-button"
+                class="w-full bg-purple-500 text-white py-3 rounded-lg hover:scale-105 transition"
+            >
+                Kick Off!
+            </button>
+        </div>
+
+        <!-- Game Section -->
+        <div id="game-section" class="fade-in hidden">
+            <h1 class="text-3xl font-bold text-purple-600 mb-6 text-center">Guess the Vibe</h1>
+            <div class="flex space-x-3 mb-4">
+                <button id="mute-toggle" class="flex-1 bg-gray-500 text-white py-2 rounded-lg hover:scale-105 transition">Mute: Off</button>
+            </div>
+            <p class="text-xl mb-2">Word: <span id="current-word" class="font-semibold"></span></p>
+            <p class="mb-2">Score: <span id="score" class="font-semibold">0</span></p>
+            <p class="mb-2">Streak: <span id="streak" class="font-semibold">0</span> <span id="streak-emoji"></span></p>
+            <p id="timer" class="mb-2 text-sm hidden">Time Left: <span id="time-left">10</span>s</p>
+            <div class="mb-4">
+                <label for="progress" class="block text-sm font-medium">Progress</label>
+                <div class="w-full bg-gray-200 rounded-full h-3">
+                    <div id="progress-bar" class="progress-bar" style="width: 0%"></div>
+                </div>
+            </div>
+            <input
+                id="user-input"
+                type="text"
+                class="w-full p-3 border rounded-lg mb-4 focus:outline-none focus:ring-2 text-sm"
+                placeholder="What's the meaning?"
+            >
+            <div class="flex space-x-3">
+                <button
+                    id="submit-button"
+                    class="flex-1 bg-purple-500 text-white py-3 rounded-lg hover:scale-105 transition"
+                >
+                    Submit
+                </button>
+                <button
+                    id="restart-button"
+                    class="flex-1 bg-gray-500 text-white py-3 rounded-lg hover:scale-105 transition"
+                >
+                    Restart
+                </button>
+            </div>
+            <p id="message" class="mt-4 text-center text-sm"></p>
+            <textarea id="share-text" class="w-full p-3 text-sm" rows="2" readonly></textarea>
+        </div>
+    </div>
+
+    <script>
+        let wordPairs = [];
+        let totalCorrect = 0;
+        let currentPairIndex = 0;
+        let streak = 0;
+        let isTimedMode = false;
+        let isMuted = localStorage.getItem('isMuted') === 'true';
+        let timerInterval = null;
+        let highScore = localStorage.getItem('highScore') || 0;
+        const correctSound = document.getElementById('correct-sound');
+        const wrongSound = document.getElementById('wrong-sound');
+
+        // Initialize mute toggle button
+        document.getElementById('mute-toggle').textContent = `Mute: ${isMuted ? 'On' : 'Off'}`;
+
+        // Preload audio and handle errors
+        function preloadAudio() {
+            correctSound.load();
+            wrongSound.load();
+            correctSound.addEventListener('error', () => console.error('Failed to load correct sound. Check if correct.mp3 is in the same directory.'));
+            wrongSound.addEventListener('error', () => console.error('Failed to load wrong sound. Check if wrong.mp3 is in the same directory.'));
+        }
+
+        // Shuffle array (Fisher-Yates)
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        function parseWordPairs() {
+            const input = document.getElementById('word-list').value.trim();
+            wordPairs = input.split('\n').map(line => {
+                const [word, meaning] = line.split(':').map(s => s.trim());
+                return [word, meaning];
+            }).filter(pair => pair[0] && pair[1]);
+            localStorage.setItem('wordPairs', input);
+            wordPairs = shuffleArray(wordPairs);
+        }
+
+        function updateScore() {
+            document.getElementById('score').textContent = totalCorrect;
+            if (totalCorrect > highScore) {
+                highScore = totalCorrect;
+                localStorage.setItem('highScore', highScore);
+            }
+        }
+
+        function updateStreak(correct) {
+            streak = correct ? streak + 1 : 0;
+            document.getElementById('streak').textContent = streak;
+            document.getElementById('streak-emoji').textContent = streak >= 3 ? '🔥' : '';
+            if (correct && streak === 5) showAchievement('Word Wizard', '5 correct in a row!');
+        }
+
+        function updateProgress() {
+            const progress = wordPairs.length ? (totalCorrect / wordPairs.length) * 100 : 0;
+            document.getElementById('progress-bar').style.width = `${progress}%`;
+        }
+
+        function showAchievement(title, description) {
+            const achievement = document.createElement('div');
+            achievement.className = 'achievement';
+            achievement.innerHTML = `<strong>${title}</strong>: ${description}`;
+            document.body.appendChild(achievement);
+            setTimeout(() => achievement.remove(), 3000);
+        }
+
+        function playSound(sound) {
+            if (isMuted) return;
+            sound.currentTime = 0;
+            const playPromise = sound.play();
+            if (playPromise !== undefined) {
+                playPromise.catch(error => {
+                    console.error(`Error playing sound: ${error.message}`);
+                    showAchievement('Sound Error', 'Check if audio files are correctly uploaded.');
+                });
+            }
+        }
+
+        function showNextWord() {
+            if (currentPairIndex < wordPairs.length) {
+                document.getElementById('current-word').textContent = wordPairs[currentPairIndex][0];
+                document.getElementById('user-input').value = '';
+                document.getElementById('message').textContent = '';
+                document.getElementById('user-input').classList.remove('shake', 'bounce');
+                document.getElementById('share-text').style.display = 'none';
+                if (isTimedMode) startTimer();
+            } else {
+                document.getElementById('message').textContent = `Game Over! Final Score: ${totalCorrect}/${wordPairs.length} (High Score: ${highScore})`;
+                document.getElementById('message').className = 'text-purple-600 font-semibold';
+                document.getElementById('submit-button').disabled = true;
+                document.getElementById('share-score').classList.remove('hidden');
+                clearInterval(timerInterval);
+                showShareText();
+            }
+        }
+
+        function startTimer() {
+            clearInterval(timerInterval);
+            let timeLeft = 10;
+            document.getElementById('time-left').textContent = timeLeft;
+            document.getElementById('timer').classList.remove('hidden');
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                document.getElementById('time-left').textContent = timeLeft;
+                if (timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    document.getElementById('message').textContent = `Time's up! The vibe was "${wordPairs[currentPairIndex][1]}". 😕`;
+                    document.getElementById('message').className = 'text-red-500';
+                    document.getElementById('user-input').classList.add('shake');
+                    updateStreak(false);
+                    playSound(wrongSound);
+                    currentPairIndex++;
+                    updateProgress();
+                    showNextWord();
+                }
+            }, 1000);
+        }
+
+        function triggerConfetti() {
+            const confettiSettings = {
+                particleCount: streak >= 3 ? 150 : 100,
+                spread: streak >= 3 ? 90 : 70,
+                origin: { y: 0.6 },
+                zIndex: 1000,
+                colors: ['#8b5cf6', '#ec4899', '#facc15']
+            };
+            confetti(confettiSettings);
+            setTimeout(() => confetti.reset(), 2000);
+        }
+
+        function showShareText() {
+            const shareText = `I scored ${totalCorrect}/${wordPairs.length} in Word Vibe Game! 🎉 Try it out!`;
+            const shareTextArea = document.getElementById('share-text');
+            shareTextArea.value = shareText;
+            shareTextArea.style.display = 'block';
+        }
+
+        function checkAnswer() {
+            if (currentPairIndex >= wordPairs.length) return;
+            clearInterval(timerInterval);
+            const userInput = document.getElementById('user-input').value.trim().toLowerCase();
+            const correctMeaning = wordPairs[currentPairIndex][1].toLowerCase();
+            if (userInput === '') {
+                document.getElementById('message').textContent = 'Yo, type something! 😕';
+                document.getElementById('message').className = 'text-red-500';
+                document.getElementById('user-input').classList.add('shake');
+                playSound(wrongSound);
+                if (isTimedMode) startTimer();
+                return;
+            }
+            if (userInput === correctMeaning) {
+                totalCorrect++;
+                document.getElementById('message').textContent = 'Nailed it! 🎉';
+                document.getElementById('message').className = 'text-green-500';
+                document.getElementById('user-input').classList.add('bounce');
+                updateStreak(true);
+                playSound(correctSound);
+                triggerConfetti();
+            } else {
+                document.getElementById('message').textContent = `Oops! The vibe is "${wordPairs[currentPairIndex][1]}". 😕`;
+                document.getElementById('message').className = 'text-red-500';
+                document.getElementById('user-input').classList.add('shake');
+                updateStreak(false);
+                playSound(wrongSound);
+            }
+            currentPairIndex++;
+            updateScore();
+            updateProgress();
+            showNextWord();
+        }
+
+        function startGame() {
+            parseWordPairs();
+            if (wordPairs.length === 0) {
+                document.getElementById('message').textContent = 'Add at least one word pair, fam! 😕';
+                document.getElementById('message').className = 'text-red-500';
+                return;
+            }
+            currentPairIndex = 0;
+            totalCorrect = 0;
+            streak = 0;
+            document.getElementById('streak').textContent = streak;
+            document.getElementById('streak-emoji').textContent = '';
+            document.getElementById('input-section').classList.add('hidden');
+            document.getElementById('game-section').classList.remove('hidden');
+            document.getElementById('share-score').classList.add('hidden');
+            document.getElementById('share-text').style.display = 'none';
+            updateScore();
+            updateProgress();
+            showNextWord();
+        }
+
+        function restartGame() {
+            clearInterval(timerInterval);
+            document.getElementById('game-section').classList.add('hidden');
+            document.getElementById('input-section').classList.remove('hidden');
+            document.getElementById('word-list').value = localStorage.getItem('wordPairs') || '';
+            document.getElementById('submit-button').disabled = false;
+            document.getElementById('message').textContent = '';
+            document.getElementById('message').className = '';
+            document.getElementById('share-text').style.display = 'none';
+            wordPairs = [];
+            totalCorrect = 0;
+            currentPairIndex = 0;
+            streak = 0;
+            updateScore();
+            updateProgress();
+            confetti.reset();
+            correctSound.pause();
+            correctSound.currentTime = 0;
+            wrongSound.pause();
+            wrongSound.currentTime = 0;
+        }
+
+        // Event listeners
+        document.addEventListener('DOMContentLoaded', preloadAudio);
+        document.getElementById('start-button').addEventListener('click', startGame);
+        document.getElementById('submit-button').addEventListener('click', checkAnswer);
+        document.getElementById('restart-button').addEventListener('click', restartGame);
+        document.getElementById('user-input').addEventListener('keyup', function(event) {
+            if (event.key === 'Enter') {
+                checkAnswer();
+            }
+        });
+        document.getElementById('timed-mode').addEventListener('click', () => {
+            isTimedMode = !isTimedMode;
+            document.getElementById('timed-mode').textContent = `Timed Mode: ${isTimedMode ? 'On' : 'Off'}`;
+            if (!isTimedMode) clearInterval(timerInterval);
+            if (wordPairs.length && !document.getElementById('game-section').classList.contains('hidden')) {
+                showNextWord();
+            }
+        });
+        document.getElementById('mute-toggle').addEventListener('click', () => {
+            isMuted = !isMuted;
+            localStorage.setItem('isMuted', isMuted);
+            document.getElementById('mute-toggle').textContent = `Mute: ${isMuted ? 'On' : 'Off'}`;
+        });
+        document.getElementById('share-score').addEventListener('click', () => {
+            const scoreText = `I scored ${totalCorrect}/${wordPairs.length} in Word Vibe Game! 🎉 Try it out!`;
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(scoreText).then(() => {
+                    showAchievement('Score Shared', 'Copied to clipboard!');
+                }).catch(() => {
+                    showShareText();
+                    showAchievement('Clipboard Blocked', 'Copy the text below!');
+                });
+            } else {
+                showShareText();
+                showAchievement('Clipboard Unavailable', 'Copy the text below!');
+            }
+        });
+
+        // Initialize high score and word list
+        document.getElementById('word-list').value = localStorage.getItem('wordPairs') || '';
+    </script>
+</body>
+</html>
